@@ -1,5 +1,4 @@
-
-name: Gerar APK
+ name: Gerar APK
 
 on:
   workflow_dispatch:
@@ -9,8 +8,13 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Baixar projeto
+        uses: actions/checkout@v4
 
       - name: Preparar Java
         uses: actions/setup-java@v4
@@ -18,21 +22,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Preparar Android
-        uses: android-actions/setup-android@v3
-
       - name: Extrair projeto
         run: |
           unzip -q AprendaDirigirAndroid-Celular-GitHub.zip -d projeto
-          PROJECT_DIR=$(dirname "$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -1)")
+          PROJECT_DIR=$(dirname "$(find projeto -name settings.gradle | head -1)")
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
-      - name: Compilar APK
+      - name: Preparar SDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Preparar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - run: gradle -p "$PROJECT_DIR" :app:assembleDebug
+      - name: Compilar APK
+        run: gradle -p "$PROJECT_DIR" :app:assembleDebug
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4

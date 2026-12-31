@@ -25,26 +25,39 @@ jobs:
       - name: Extrair projeto
         run: |
           unzip -q AprendaDirigirAndroid-Celular-GitHub.zip -d projeto
-          PROJECT_DIR=$(dirname "$(find projeto -name settings.gradle | head -1)")
+          PROJECT_DIR=$(dirname "$(find projeto -name settings.gradle -o -name settings.gradle.kts | head -1)")
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-  
-      - name: Aplicar imagem como ícone
+      - name: Preparar imagem do ícone
         run: |
+          set -e
+
           ICON="$GITHUB_WORKSPACE/file_0000000060289212ba0fb0aa95e4251d.png"
           RES="$PROJECT_DIR/app/src/main/res"
           MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
 
           test -f "$ICON"
-          mkdir -p "$RES/drawable" "$RES/values" "$RES/mipmap-anydpi-v26"
+          test -f "$MANIFEST"
 
-          cp "$ICON" "$RES/drawable/app_icon.png"
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
 
-          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
-          <resources>
-              <color name="ic_launcher_background">#123B68</color>
-          </resources>
-          EOF
+          mkdir -p "$RES/drawable"
+          mkdir -p "$RES/values"
+          mkdir -p "$RES/mipmap-anydpi-v26"
+
+          convert "$ICON" \
+            -resize '432x432^' \
+            -gravity center \
+            -extent 432x432 \
+            "$RES/drawable/app_launcher_foreground.png"
+
+          printf '%s\n' \
+            '<resources>' \
+            '    <color name="app_launcher_background">#123B68</color>' \
+            '</resources>' \
+            > "$RES/values/app_launcher_background.xml"
 
           for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             case "$DENSITY" in
@@ -55,75 +68,27 @@ jobs:
               xxxhdpi) SIZE=192 ;;
             esac
 
-            mkdir -p "$RES/mipmap-$DENSITY"
-            convert "$ICON" -resize "${SIZE}x${SIZE}^" \
-              -gravity center -extent "${SIZE}x${SIZE}" \
-              "$RES/mipmap-$DENSITY/ic_launcher.png"
+            DIR="$RES/mipmap-$DENSITY"
+            mkdir -p "$DIR"
 
-            cp "$RES/mipmap-$DENSITY/ic_launcher.png" \
-              "$RES/mipmap-$DENSITY/ic_launcher_round.png"
+            rm -f "$DIR/ic_launcher.png" "$DIR/ic_launcher_round.png"
+
+            convert "$ICON" \
+              -resize "${SIZE}x${SIZE}^" \
+              -gravity center \
+              -extent "${SIZE}x${SIZE}" \
+              "$DIR/ic_launcher.png"
+
+            cp "$DIR/ic_launcher.png" "$DIR/ic_launcher_round.png"
           done
 
           for NAME in ic_launcher ic_launcher_round; do
-            cat > "$RES/mipmap-anydpi-v26/$NAME.xml" <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_background"/>
-              <foreground android:drawable="@drawable/app_icon"/>
-          </adaptive-icon>
-          EOF
-          done
-
-          sed -i -E \
-            's|android:icon="[^"]+"|android:icon="@mipmap/ic_launcher"|g; s|android:roundIcon="[^"]+"|android:roundIcon="@mipmap/ic_launcher_round"|g' \
-            "$MANIFEST"
-
-          if ! grep -q 'android:icon=' "$MANIFEST"; then
-            sed -i 's|<application|<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"|' "$MANIFEST"
-          fi
-    
-      
-      - name: Aplicar imagem como ícone
-        run: |
-          ICON="$GITHUB_WORKSPACE/file_0000000060289212ba0fb0aa95e4251d.png"
-          RES="$PROJECT_DIR/app/src/main/res"
-          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-
-          test -f "$ICON"
-          mkdir -p "$RES/drawable" "$RES/values" "$RES/mipmap-anydpi-v26"
-
-          cp "$ICON" "$RES/drawable/app_icon.png"
-
-          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
-          <resources>
-              <color name="ic_launcher_background">#123B68</color>
-          </resources>
-          EOF
-
-          for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            case "$DENSITY" in
-              mdpi) SIZE=48 ;;
-              hdpi) SIZE=72 ;;
-              xhdpi) SIZE=96 ;;
-              xxhdpi) SIZE=144 ;;
-              xxxhdpi) SIZE=192 ;;
-            esac
-
-            mkdir -p "$RES/mipmap-$DENSITY"
-            convert "$ICON" -resize "${SIZE}x${SIZE}^" \
-              -gravity center -extent "${SIZE}x${SIZE}" \
-              "$RES/mipmap-$DENSITY/ic_launcher.png"
-
-            cp "$RES/mipmap-$DENSITY/ic_launcher.png" \
-              "$RES/mipmap-$DENSITY/ic_launcher_round.png"
-          done
-
-          for NAME in ic_launcher ic_launcher_round; do
-            cat > "$RES/mipmap-anydpi-v26/$NAME.xml" <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/ic_launcher_background"/>
-              <foreground android:drawable="@drawable/app_icon"/>
-          </adaptive-icon>
-          EOF
+            printf '%s\n' \
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' \
+              '    <background android:drawable="@color/app_launcher_background"/>' \
+              '    <foreground android:drawable="@drawable/app_launcher_foreground"/>' \
+              '</adaptive-icon>' \
+              > "$RES/mipmap-anydpi-v26/$NAME.xml"
           done
 
           sed -i -E \
@@ -134,7 +99,9 @@ jobs:
             sed -i 's|<application|<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"|' "$MANIFEST"
           fi
 
-
+          echo "Ícones preparados:"
+          find "$RES" -name 'ic_launcher*' -o -name 'app_launcher_foreground.png'
+          grep '<application' "$MANIFEST"
 
       - name: Preparar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -148,5 +115,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Meu-APK
-          path: projeto/**/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7

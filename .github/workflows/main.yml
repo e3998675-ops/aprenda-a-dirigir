@@ -1,3 +1,4 @@
+
 name: Gerar APK
 
 on:
@@ -26,6 +27,18 @@ jobs:
           unzip -q AprendaDirigirAndroid-Celular-GitHub.zip -d projeto
           PROJECT_DIR=$(dirname "$(find projeto -name settings.gradle | head -1)")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Aplicar imagem como ícone
+        run: |
+          ICON="$GITHUB_WORKSPACE/file_0000000060289212ba0fb0aa95e4251d.png"
+          RES="$PROJECT_DIR/app/src/main/res"
+          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+
+          test -f "$ICON"
+          mkdir -p "$RES/drawable"
+          cp "$ICON" "$RES/drawable/app_icon.png"
+
+          sed -i -E 's|android:icon="@[^"]+"|android:icon="@drawable/app_icon"|g; s|android:roundIcon="@[^"]+"|android:roundIcon="@drawable/app_icon"|g' "$MANIFEST"
 
       - name: Preparar Gradle
         uses: gradle/actions/setup-gradle@v4

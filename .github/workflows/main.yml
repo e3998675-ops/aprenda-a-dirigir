@@ -28,6 +28,7 @@ jobs:
           PROJECT_DIR=$(dirname "$(find projeto -name settings.gradle | head -1)")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      
       - name: Aplicar imagem como ícone
         run: |
           ICON="$GITHUB_WORKSPACE/file_0000000060289212ba0fb0aa95e4251d.png"
@@ -35,10 +36,32 @@ jobs:
           MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
 
           test -f "$ICON"
-          mkdir -p "$RES/drawable"
-          cp "$ICON" "$RES/drawable/app_icon.png"
 
-          sed -i -E 's|android:icon="@[^"]+"|android:icon="@drawable/app_icon"|g; s|android:roundIcon="@[^"]+"|android:roundIcon="@drawable/app_icon"|g' "$MANIFEST"
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
+          for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            case "$DENSITY" in
+              mdpi) SIZE=48 ;;
+              hdpi) SIZE=72 ;;
+              xhdpi) SIZE=96 ;;
+              xxhdpi) SIZE=144 ;;
+              xxxhdpi) SIZE=192 ;;
+            esac
+
+            mkdir -p "$RES/mipmap-$DENSITY"
+            convert "$ICON" -resize "${SIZE}x${SIZE}^" \
+              -gravity center -extent "${SIZE}x${SIZE}" \
+              "$RES/mipmap-$DENSITY/ic_launcher.png"
+
+            cp "$RES/mipmap-$DENSITY/ic_launcher.png" \
+              "$RES/mipmap-$DENSITY/ic_launcher_round.png"
+          done
+
+          sed -i -E \
+            's|android:icon="@[^"]+"|android:icon="@mipmap/ic_launcher"|g; s|android:roundIcon="@[^"]+"|android:roundIcon="@mipmap/ic_launcher_round"|g' \
+            "$MANIFEST"
+
 
       - name: Preparar Gradle
         uses: gradle/actions/setup-gradle@v4
